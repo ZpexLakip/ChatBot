@@ -136,7 +136,7 @@ revgas-ai-chatbot/
 ### 1. Clone o repositório
 
 ```bash
-git clone https://github.com/SEU-USUARIO/revgas-ai-chatbot.git
+git clone https://github.com/SEU-USUARIO/revgas.git
 ```
 
 ### 2. Acesse a pasta
