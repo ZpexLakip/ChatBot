@@ -1,0 +1,5 @@
+.env
+node_modules/
+.local/
+
+diagnostico-revgas-resultado.json

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>RevGás v7 | Assistente de vendas</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/script.js" defer></script>
+  </head>
+  <body>
+    <main class="chat">
+      <header>
+        <div class="avatar">R</div>
+        <div class="heading">
+          <h1>RevGás <span class="version">v7</span></h1>
+          <p>Assistente inteligente de vendas</p>
+        </div>
+        <button id="reset" type="button">Nova conversa</button>
+      </header>
+      <div class="notice">
+        Catálogo e preços consultados na RevGás · Modo demonstração: nenhuma
+        venda será enviada sem autorização.
+      </div>
+      <section id="messages" aria-label="Conversa" aria-live="polite"></section>
+      <form id="form">
+        <label class="sr-only" for="message">Mensagem</label
+        ><input
+          id="message"
+          autocomplete="off"
+          maxlength="1000"
+          placeholder="Digite sua mensagem..."
+          required
+        /><button id="send" type="submit">Enviar</button>
+      </form>
+    </main>
+  </body>
+</html>

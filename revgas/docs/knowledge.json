@@ -1,0 +1,166 @@
+[
+  {
+    "id": "listProducts",
+    "title": "Listar produtos",
+    "text": "GET /products. Listagem de produtos\npage: Número da página\npage_size: Quantidade de itens por página\nestablishment_id: Identificador do estabelecimento\ninactive: Produto inativo?\ndescription: Descrição",
+    "entities": [
+      "products"
+    ]
+  },
+  {
+    "id": "detailProduct",
+    "title": "Detalhar produto",
+    "text": "GET /products/{id}. Detalhamento de produto\n",
+    "entities": [
+      "products"
+    ]
+  },
+  {
+    "id": "listCustomers",
+    "title": "Listar clientes",
+    "text": "GET /customers. Listagem de clientes\npage: Número da página\npage_size: Quantidade de itens por página\nphone: Telefone\nname: Nome\nname_or_fantasy_name: Nome ou Nome fantasia\ntype: Tipo de pessoa:\n * `PHYSICAL` - Pessoa Física\n * `JURIDICAL` - Pessoa Jurídica\n\nlocation: Logradouro\nlocation_starts_with: Logradouro iniciando com: \nnumber: Número do logradouro\nneighborhood: Bairro\nneighborhood_starts_with: Bairro iniciando com: \ncity: Cidade\nstate_federation: Estado\ntag_id: Identificador da categoria do cliente\ncpf_or_cnpj: CPF ou CNPJ. Caso seja fornecido um valor menor do que 11 caracteres, será tratado como um CPF\ncreated_at_gte: Data de criação maior ou igual a?\ncreated_at_lte: Data de criação menor ou igual a?\nbirthday_gte: Data de aniversário maior ou igual a?\nbirthday_lte: Data de aniversário menor ou igual a?\nlast_sale_gte: Última compra do cliente maior ou igual a?\nlast_sale_lte: Última compra do cliente menor ou igual a?\nlast_sale_isnull: Última compra do cliente é nula?\nwith_account: Possui conta financeira? (Crédito de cliente)\ncurrent_credit_gte: Crédito de cliente é maior ou igual a?\ncurrent_credit_lte: Crédito de cliente é menor ou igual a?\ndocument_isnull: CPF/CNPJ é nulo?\nwith_cpf: Possui CNPJ?\nwith_cnpj: Possui CNPJ?\ninclude_future_receipts: Incluir metadados de contas a receber?",
+    "entities": [
+      "customers"
+    ]
+  },
+  {
+    "id": "createCustomer",
+    "title": "Adicionar cliente",
+    "text": "POST /customers. Criação de clientes\n",
+    "entities": [
+      "customers"
+    ]
+  },
+  {
+    "id": "detailCustomer",
+    "title": "Detalhar cliente",
+    "text": "GET /customers/{id}. Detalhamento de cliente\n",
+    "entities": [
+      "customers"
+    ]
+  },
+  {
+    "id": "listEstablishments",
+    "title": "Listar estabelecimentos",
+    "text": "GET /establishments. Listagem de estabelecimentos\npage: Número da página\npage_size: Quantidade de itens por página\ntipo_empresa: Tipo da empresa:\n  * `MATRIZ` - Indica se a empresa é uma matriz\n  * `FILIAL` - Indica se a empresa é uma filial\n\nname: Nome do estabelecimento\ndescription: Descrição do estabelecimento",
+    "entities": [
+      "establishments"
+    ]
+  },
+  {
+    "id": "detailEstablishment",
+    "title": "Detalhar estabelecimento",
+    "text": "GET /establishments/{id}. Detalhamento de estabelecimento\n",
+    "entities": [
+      "establishments"
+    ]
+  },
+  {
+    "id": "listPaymentTypes",
+    "title": "Listar formas de pagamento",
+    "text": "GET /payment-types. Listagem de formas de pagamento\npage: Número da página\npage_size: Quantidade de itens por página\nestablishment_id: Identificador do estabelecimento\nstatus: Status da forma de pagamento:\n  * `ACTIVE` - Ativa\n  * `INACTIVE` - Inativa\n",
+    "entities": [
+      "payment-types"
+    ]
+  },
+  {
+    "id": "listDeals",
+    "title": "Listar acordos",
+    "text": "GET /deals. Listagem de acordos\npage: Número da página\npage_size: Quantidade de itens por página\nestablishment_id: Identificador do estabelecimento\ncustomer_id: Identificador do cliente\ncustomer_isnull: `true` para filtrar os dados onde o cliente é nulo, `false` caso contrário\nproduct_id: Identificador do produto\ntag_id: Identificador da categoria do cliente\ntag_isnull: Categoria de cliente é nula?\npayment_type: Forma de pagamento:\n  * `MONEY` - Dinheiro\n  * `WALLET` - Carteira\n  * `BANKDRAFT` - Cheque\n  * `FETLOCK` - Boleto Bancário\n  * `VISA` - Cartão Visa\n  * `MASTER` - Cartão Mastercard\n  * `HIPER` - Cartão Hipercard\n  * `CREDISHOP` - Cartão Credishop\n  * `VALEGAS` - Valegás\n  * `ELO` - Cartão Elo\n  * `CARTAO_DE_CREDITO` - Cartão de crédito \n  * `CARTAO_OUTRO` - Cartão outro\n  * `CREDITO_CLIENTE` - Crédito de cliente\n  * `CARTAO_DE_DEBITO` - Cartão de débito\n  * `CARTAO_REVGAS` - Cartão RevGás\n  * `PIX` - PIX\n  * `TRANSFERENCIA_BANCARIA` - Transferência Bancária\n\npayment_type_establishment_id: Identificador da forma de pagamento do estabelecimento",
+    "entities": [
+      "deals"
+    ]
+  },
+  {
+    "id": "detailDeal",
+    "title": "Detalhar acordo",
+    "text": "GET /deals/{id}. Detalhamento de acordo\n",
+    "entities": [
+      "deals"
+    ]
+  },
+  {
+    "id": "listSales",
+    "title": "Listar vendas",
+    "text": "GET /sales. Listagem de vendas ordenadas decrescentemente pela data de criação\npage: Número da página\npage_size: Quantidade de itens por página\nfrom: Data inicial de criação do registro (yyyy-mm-dd)\nPor padrão será o primeiro dia do mês atual\n\nto: Data final de criação do registro (yyyy-mm-dd)\nPor padrão será o último dia do mês atual\n\nestablishment_id: Identificador do estabelecimento\nstatus: Status da venda:\n  * `CANCEL` - Cancelada\n  * `OPEN` - Aberta\n  * `ACTIVE` - Ativa\n  * `WARN` - Avisada\n  * `CONFIRM` - Confirmada\n  * `CHECK` - Checada\n\nchannel: Canal de venda:\n  * `SINO` - Entregador\n  * `DISK` - Telefone\n  * `WHATSAPP` - WhatsApp\n\ncustomer_id: Identificador do cliente\ndeliverer_id: Identificador do entregador\ncity: Cidade\nstate_federation: Estado\nneighborhood: Bairro\nlocation: Logradouro\ncity_or_null: Cidade ou nulo\nstate_federation_or_null: UF ou nulo\nneighborhood_or_null: Bairro ou nulo\nlocation_or_null: Logradouro ou nulo\nname: Nome do cliente\nuser_id: Identificador do usuário\nlog_user_id: Identificador do usuário do log da venda\nlog_lat_isnull: Latitude do log da venda é nula?\nlog_lon_isnull: Longitude do log da venda é nula?\nlog_status: Status:\n  * `CANCEL` - Cancelamento da venda\n  * `OPEN` - Criação da venda\n  * `WARNING` - Aviso da venda\n  * `CONFIRM` - Confirmação da venda\n  * `CHECK` - Conferência da venda\n  * `IGNORED` - Venda ignorada pelo entregador\n  * `CANCEL_DELIVERY` - Cancelamento de entrega pelo entregador\n  * `RECEIVED` - Recebida pelo entregador\n\ndeliverer_isnull: Entregador nulo?\ncustomer_tag_id: Identificador da categoria do cliente\ncustomer_tag_isnull: `true` para filtrar os dados onde a categoria cliente é nula, `false` caso contrário\ncustomer_isnull: `true` para filtrar os dados onde o cliente é nulo, `false` caso contrário\nneighborhood_isnull: `true` para filtrar os dados onde o bairro é nulo, `false` caso contrário",
+    "entities": [
+      "sales"
+    ]
+  },
+  {
+    "id": "createSale",
+    "title": "Adicionar venda",
+    "text": "POST /sales. Criação de vendas\nlocation: Logradouro\nneighborhood: Bairro\nnumber: Número\ncity: Cidade\nstate_federation: Estado\ncomplement: Complemento\nlandmark: Ponto de referência\nobservation: Observação da venda\nlat: Latitude\nlon: Longitude\ncustomer_id: Identificador do cliente\ndeliverer_id: Identificador do entregador\nestablishment_id: Identificador do estabelecimento\nproducts: \npayments: \nchannel: Canal de venda\n* `DISK` - Telefone\n* `SINO` - Entregador\n* `WHATSAPP` - WhatsApp\n\norigin: Origem da venda\n* `ENTREGA` - RevGás para entregadores\n* `REVGAS` - ERP RevGás\n* `INTEGRATION` - Integração central de pedidos\n\noption: Vendas feita:\n  * `INDOOR` - Portaria - Venda confirmada automaticamente\n  * `OUTDOOR` - Fora do estabelecimento (Entregador) - Venda confirmada automaticamente\n  * `NORMAL` - Venda normal \n\nbroadcast: Notificação da venda:\n  * `OLD_SALE` - Venda antiga\n  * `NEW_SALE` - Nova venda\n  * `NONE` - Sem notificação\n",
+    "entities": [
+      "sales",
+      "sales",
+      "products",
+      "customers",
+      "establishments",
+      "payment-types",
+      "deals"
+    ]
+  },
+  {
+    "id": "detailSale",
+    "title": "Detalhar venda",
+    "text": "GET /sales/{id}. Detalhamento de venda\n",
+    "entities": [
+      "sales"
+    ]
+  },
+  {
+    "id": "confirmSale",
+    "title": "Confirmar venda",
+    "text": "PUT /sales/{id}/confirm. Confirmação de venda\nlat: Latitude\nlon: Longitude",
+    "entities": [
+      "sales"
+    ]
+  },
+  {
+    "id": "listDeliverers",
+    "title": "Listar entregadores",
+    "text": "GET /deliverers. Listagem de entregadores\npage: Número da página\npage_size: Quantidade de itens por página\nstatus: Disponibilidade do entregador:\n  * `ACTIVE` - Disponível\n  * `INACTIVE` - Indisponível\n\ncollaborator_status: Status do colaborador:\n  * `ACTIVE` - Ativo\n  * `INACTIVE` - Inativo\n\nestablishment_id: Identificador do estabelecimento\nuser_group_id: Identificador do grupo de usuário\nuser_group_deliverer: Se o grupo de usuário do entregador é do tipo \"Entregador\" (Somente Proprietário e Entregador)\nestablishment_in: Identificadores do estabelecimentos separador por vírgula\nwith_cpf: Possui CNPJ?\nwith_cnpj: Possui CNPJ?\nname: Nome\nuses_in_mdfe: Quantidade de usos no MDF-e, pode ser usado para ordenação",
+    "entities": [
+      "deliverers"
+    ]
+  },
+  {
+    "id": "locationSearch",
+    "title": "Busca textual de logradouros",
+    "text": "GET /locations-search. Busca textual de logradouros\ndescription: Descrição\ncity: Cidade\nstate_federation: Estado",
+    "entities": [
+      "locations-search"
+    ]
+  },
+  {
+    "id": "auth",
+    "title": "Autenticação",
+    "text": "A API exige a chave no header Authorization. O servidor de produção é https://api.revgas.com/v1. Homologação: não utilizar.",
+    "entities": [
+      "sales",
+      "products",
+      "customers"
+    ]
+  },
+  {
+    "id": "limits",
+    "title": "Limites e paginação",
+    "text": "Conforme documentação fornecida: limite global de uma requisição por segundo; HTTP 429. page padrão 1, page_size padrão 10, máximo 100. Respostas listadas possuem data e pagination. Intervalo de datas máximo 366 dias.",
+    "entities": [
+      "sales",
+      "products",
+      "customers",
+      "deals"
+    ]
+  },
+  {
+    "id": "sale-flow",
+    "title": "Status e opções da venda",
+    "text": "POST /sales retorna HTTP 201 e objeto Sale com id, total e status. NORMAL: venda normal; INDOOR e OUTDOOR são confirmadas automaticamente. Status: OPEN, ACTIVE, WARNING, CONFIRM, CHECK, CANCEL. INTEGRATION é origem integração central de pedidos. WHATSAPP é canal WhatsApp; DISK é telefone; SINO é entregador. Não há canal web no schema.",
+    "entities": [
+      "sales",
+      "payment-types"
+    ]
+  }
+]
