@@ -47,7 +47,7 @@ function show(d) {
       const b = document.createElement("button");
       b.type = "button";
       b.textContent = opt.label;
-      b.addEventListener("click", () => submit(opt.value, opt.label));
+      b.addEventListener("click", () => submit(opt.value, opt.label, "option"));
       group.append(b);
     }
     m.append(group);
@@ -78,7 +78,7 @@ async function start() {
     input.focus();
   }
 }
-async function submit(text, label = text) {
+async function submit(text, label = text, source = "text") {
   if (busy || !session || done || !text.trim()) return;
   clearChoices();
   input.value = "";
@@ -87,7 +87,7 @@ async function submit(text, label = text) {
   controls();
   const w = append("bot", "Respondendo...");
   try {
-    const d = await api("/api/chat", { sessionId: session, message: text });
+    const d = await api("/api/chat", { sessionId: session, message: text, source });
     w.remove();
     done = d.done;
     show(d);

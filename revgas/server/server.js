@@ -57,10 +57,11 @@ const server = http.createServer(async (req, res) => {
         typeof b.sessionId !== "string" ||
         typeof b.message !== "string" ||
         !b.message.trim() ||
-        b.message.length > 1000
+        b.message.length > 1000 ||
+        (b.source !== undefined && !["text", "option"].includes(b.source))
       )
         return json(res, 400, { error: "Mensagem inválida." });
-      return json(res, 200, await chat.message(b.sessionId, b.message));
+      return json(res, 200, await chat.message(b.sessionId, b.message, b.source));
     }
     if (req.method === "GET" && path === "/api/handoffs") {
       // Apenas servidor local; não disponibilizar em rede pública.

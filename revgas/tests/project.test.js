@@ -176,6 +176,7 @@ const order = [
   "Bairro teste",
   "Cidade teste",
   "PI",
+  "Pular complemento",
   "PIX",
 ];
 async function play(c, id, steps) {
@@ -197,6 +198,15 @@ test("fluxo de venda em leitura: catálogo, exemplos e confirmação", async () 
   assert.match((await c.message(id, "Não sei")).reply, /localizar/);
   const r = await play(c, id, order.slice(4));
   assert.match(r.reply, /Confira/);
+  assert.ok(r.options.some((o) => o.label === "Editar pedido"));
+  await c.message(id, "Editar pedido");
+  assert.equal((await c.message(id, "Quantidade")).stage, "quantity");
+  const revised = await c.message(id, "1");
+  assert.equal(revised.stage, "confirm");
+  assert.match(revised.reply, /1 ×/);
+  assert.match(revised.reply, /Rua teste, 12/);
+  assert.match(revised.reply, /Cliente Teste/);
+  assert.doesNotMatch(r.reply, /Complemento:/);
   const done = await c.message(id, "CONFIRMAR PEDIDO");
   assert.equal(done.done, true);
   assert.match(done.reply, /NÃO foi registrado/);
@@ -237,15 +247,21 @@ test("envio autorizado uma vez, somente após confirmação exata", async () => 
   const c = createChat({
     client: {
       ...stub,
-      createSale: async () => {
+      createSale: async (payload) => {
         writes++;
+        assert.equal(payload.complement, "Apto 302, bloco B");
         return { id: 88, status: "OPEN", total: 200 };
       },
     },
     cfg: { ...cfg, write: true },
   });
   const id = c.start().sessionId;
-  await play(c, id, order);
+  const r = await play(c, id, [
+    ...order.slice(0, -2),
+    "Apto 302, bloco B",
+    "PIX",
+  ]);
+  assert.match(r.reply, /Complemento: Apto 302, bloco B/);
   await c.message(id, "sim");
   assert.equal(writes, 0);
   assert.match((await c.message(id, "CONFIRMAR VENDA")).reply, /ID: 88/);

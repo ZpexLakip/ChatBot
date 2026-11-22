@@ -73,6 +73,7 @@ const order = [
   "Bairro teste",
   "Cidade teste",
   "PI",
+  "Pular complemento",
 ];
 async function play(c, id, steps) {
   let r;
@@ -90,7 +91,12 @@ test("403 em clientes e pagamentos permite cotação usando acordos, sem criar v
     }),
   });
   const id = c.start().sessionId;
-  const methods = await play(c, id, order);
+  const address = await play(c, id, order.slice(0, -1));
+  assert.equal(address.stage, "complement");
+  assert.deepEqual(address.options, [
+    { label: "Pular complemento", value: "Pular complemento" },
+  ]);
+  const methods = await c.message(id, "Casa 2");
   assert.equal(methods.stage, "payment");
   assert.deepEqual(
     methods.options.map((p) => p.value),
@@ -100,6 +106,13 @@ test("403 em clientes e pagamentos permite cotação usando acordos, sem criar v
   const r = await c.message(id, "PIX");
   assert.equal(r.stage, "confirm");
   assert.match(r.reply, /250,00/);
+  assert.match(r.reply, /Complemento: Casa 2/);
+  await c.message(id, "Editar pedido");
+  assert.equal((await c.message(id, "Complemento")).stage, "complement");
+  const revised = await c.message(id, "Pular complemento");
+  assert.equal(revised.stage, "confirm");
+  assert.match(revised.reply, /250,00/);
+  assert.doesNotMatch(revised.reply, /Casa 2/);
   const done = await c.message(id, "CONFIRMAR COTAÇÃO");
   assert.equal(done.done, true);
   assert.match(done.reply, /Nenhuma venda foi registrada/);

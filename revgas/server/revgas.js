@@ -333,6 +333,32 @@ export async function genericPaymentPrices(
     customer_isnull: true,
     tag_isnull: true,
   });
+  return resolveGenericPaymentPrices(rows, productId, cfg.priceField);
+}
+
+export async function genericPriceTable(
+  client,
+  establishmentId,
+  products,
+  cfg = config,
+) {
+  if (products.length === 1) {
+    const [product] = products;
+    const prices = await genericPaymentPrices(client, establishmentId, product.id, cfg);
+    return [{ product: product.description, prices }];
+  }
+  const rows = await client.deals({
+    establishment_id: establishmentId,
+    customer_isnull: true,
+    tag_isnull: true,
+  });
+  return products.map((product) => ({
+    product: product.description,
+    prices: resolveGenericPaymentPrices(rows, product.id, cfg.priceField),
+  }));
+}
+
+function resolveGenericPaymentPrices(rows, productId, priceField) {
   return ["PIX", "MONEY", "CARTAO_DE_CREDITO", "CARTAO_DE_DEBITO"].flatMap(
     (code) => {
       try {
@@ -341,7 +367,7 @@ export async function genericPaymentPrices(
             payment_type: code,
             price: resolvePrice(
               genericMatches(rows, productId, code),
-              cfg.priceField,
+              priceField,
             ),
           },
         ];

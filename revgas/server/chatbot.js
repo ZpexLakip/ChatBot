@@ -1,13 +1,19 @@
 import { randomUUID } from "node:crypto";
 import { config } from "./config.js";
 import { interpret } from "./ia.js";
-import { answerQuestion, answerSimple, isTechnicalQuestion } from "./rag.js";
+import {
+  answerQuestion,
+  answerSimple,
+  choosePricePayment,
+  isTechnicalQuestion,
+} from "./rag.js";
 import {
   normalizePhone,
   fmt,
   quote,
   quoteGeneric,
   genericPaymentPrices,
+  genericPriceTable,
   makePayload,
   positiveId,
 } from "./revgas.js";
@@ -74,6 +80,49 @@ const buying = (x) =>
   /\b(quero|comprar|compre|pedir|pedido|gostaria|preciso|botijao|gas|glp|p13|p20|p45)\b/.test(
     norm(x),
   );
+const gasFilter = (text) =>
+  /\b(gas|glp|botij(?:ao|oes))\b/.test(text) &&
+  (/\b(so|somente|apenas|exclusivamente)\b/.test(text) ||
+    /\b(?:produtos|catalogo|lista) (?:de|do) (?:gas|glp)\b/.test(text));
+const browsingRequest = (text) =>
+  /\b(ver|mostrar|mostra|mostre|listar|lista|liste|olhada|conferir|consultar|quais)\b/.test(text);
+const fullCatalogRequest = (text) =>
+  browsingRequest(text) &&
+  /\b(todos os produtos|catalogo completo|lista completa (?:de|dos) produtos)\b/.test(text);
+const priceRequest = (text) =>
+  /\b(precos?|quanto cust(?:a|am)|quanto (?:e|ta|sai|fica)|qual (?:e )?o valor|valor(?:es)? (?:do|da|dos|das))\b/.test(text);
+const priceTableRequest = (text) =>
+  /\b(tabela de precos|precos (?:de todos os|dos) produtos|todos os precos|quais (?:sao )?os precos|quanto custam os produtos)\b/.test(text);
+const currentPriceRequest = (text) =>
+  /^(?:quanto custa|quanto e|quanto ta|quanto sai|quanto fica|qual (?:e )?o (?:preco|valor))(?: (?:no|na|em|com) .+)?$/.test(text);
+const gasSize = /\b(?:p\s*(\d{1,2})|(\d{1,2})\s*kg)\b/g;
+const gasSizes = (text) => [...text.matchAll(gasSize)].map((m) => m[1] || m[2]);
+const gasProduct = (text) =>
+  /\b(glp|gas|botij(?:ao|oes)|p\s*\d{1,2})\b/.test(text) &&
+  !/\b(mangueiras?|regulador(?:es)?|valvulas?|suportes?|lacres?|kits?|adaptador(?:es)?|vasilhames?|vazios?)\b/.test(text);
+const productText = (text) => norm(text).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+function mentionedProducts(products, text) {
+  const query = ` ${productText(text)} `;
+  const mentions = [];
+  for (const product of products) {
+    const name = ` ${productText(product.description)} `;
+    for (let start = query.indexOf(name); start !== -1; start = query.indexOf(name, start + 1))
+      mentions.push({ product, start, end: start + name.length });
+  }
+  // Uma menção curta só conta separadamente quando aparece fora do nome completo.
+  const exact = mentions.filter((m) => !mentions.some((other) =>
+    other.start <= m.start && other.end >= m.end &&
+    (other.start < m.start || other.end > m.end),
+  )).map((m) => m.product);
+  const exactSizes = new Set(exact.flatMap((p) => gasSizes(productText(p.description))));
+  const sizes = new Set(gasSizes(query).filter((size) => !exactSizes.has(size)));
+  const aliases = products.filter((p) => {
+    const description = productText(p.description);
+    return gasProduct(description) && gasSizes(description).some((size) => sizes.has(size));
+  });
+  return [...new Set([...exact, ...aliases])];
+}
 const nameFrom = (x) => {
   const v = x.trim().replace(/^(meu nome (é|e)|me chamo|eu sou|sou)\s+/iu, "");
   return v.length <= 120 &&
@@ -105,6 +154,7 @@ const states = Object.fromEntries(
     .map((x) => x.split(":")),
 );
 const prompts = {
+  edit: ["Qual detalhe deseja corrigir?", "Escolha um detalhe."],
   menu: ["Como posso ajudar?", "Escreva uma dúvida ou escolha uma opção."],
   establishment: ["Qual revenda deseja?", "Selecione uma opção."],
   product: ["Qual produto você quer?", "Ex.: P13 ou nome do produto"],
@@ -122,6 +172,10 @@ const prompts = {
   neighborhood: ["Qual é o bairro? Ex.: Centro.", "Ex.: Centro"],
   city: ["Qual é a cidade? Ex.: Teresina.", "Ex.: Teresina"],
   state_federation: ["Qual é o estado? Ex.: PI ou Piauí.", "Ex.: PI"],
+  complement: [
+    "Tem algum complemento para a entrega? Ex.: Apto 302, bloco B. Você também pode pular.",
+    "Ex.: Apto 302, bloco B",
+  ],
   payment: ["Como deseja pagar?", "Ex.: Pix"],
   confirm: ["Confira e confirme o pedido.", "Selecione a confirmação."],
   blocked: [
@@ -137,6 +191,7 @@ const personal = new Set([
   "neighborhood",
   "city",
   "state_federation",
+  "complement",
 ]);
 const addressFields = [
   "location",
@@ -145,6 +200,11 @@ const addressFields = [
   "city",
   "state_federation",
 ];
+const editableFields = {
+  product: "Produto", quantity: "Quantidade", name: "Nome", phone: "Telefone",
+  location: "Rua", number: "Número", neighborhood: "Bairro", city: "Cidade",
+  state_federation: "Estado", complement: "Complemento", payment: "Pagamento",
+};
 const choice = (label, value = label) => ({ label, value });
 const menuChoices = [
   choice("Comprar gás", "Comprar gás"),
@@ -198,6 +258,7 @@ export function createChat({
   client,
   cfg = config,
   extract = interpret,
+  pricePayment = choosePricePayment,
   question = (t, c, e, p, ctx) =>
     cfg.advancedRag && isTechnicalQuestion(t)
       ? answerQuestion(t, c, e)
@@ -256,6 +317,38 @@ export function createChat({
     sessions.set(s.id, s);
     return reply(s, "Olá! Sou o assistente RevGás. Como posso ajudar?");
   }
+  async function availableProducts(establishmentId) {
+    return (await client.products(establishmentId)).filter(
+      (p) =>
+        positiveId(p.id) &&
+        Number(p.establishment_id) === establishmentId &&
+        typeof p.description === "string" &&
+        p.description.trim() &&
+        p.inactive !== true &&
+        Number.isInteger(p.stock_quantity) &&
+        p.stock_quantity > 0,
+    );
+  }
+  async function browsingEstablishment(s) {
+    if (s.establishmentId || cfg.establishment)
+      return s.establishmentId || cfg.establishment;
+    const rows = (await client.establishments()).filter((e) => positiveId(e.id));
+    return rows.length === 1 ? Number(rows[0].id) : null;
+  }
+  async function filteredCatalog(s) {
+    const establishment = await browsingEstablishment(s);
+    if (!establishment)
+      return reply(s, "Escolha uma revenda em Ver produtos para consultar o catálogo dela.");
+    const products = (await availableProducts(establishment)).filter((p) =>
+      gasProduct(productText(p.description)),
+    );
+    return reply(
+      s,
+      products.length
+        ? `Produtos de gás disponíveis:\n${products.map((p) => `• ${p.description}`).join("\n")}`
+        : "Não encontrei produtos de gás disponíveis nesta revenda.",
+    );
+  }
   async function catalog(s, mode = "buy") {
     s.catalogMode = mode;
     if (!s.establishmentId) {
@@ -283,15 +376,7 @@ export function createChat({
             ),
         );
     }
-    if (!s.catalog)
-      s.catalog = (await client.products(s.establishmentId)).filter(
-        (p) =>
-          positiveId(p.id) &&
-          Number(p.establishment_id) === s.establishmentId &&
-          p.inactive !== true &&
-          Number.isInteger(p.stock_quantity) &&
-          p.stock_quantity > 0,
-      );
+    if (!s.catalog) s.catalog = await availableProducts(s.establishmentId);
     if (!s.catalog.length)
       throw Error("Nenhum produto disponível no estoque consultado.");
     s.catalogMode = mode;
@@ -341,31 +426,56 @@ export function createChat({
     }
     return r;
   }
-  async function priceQuestion(s, t) {
-    if (s.product) {
-      if (cfg.dealScope !== "generic")
-        return reply(
-          s,
-          s.price
-            ? `O preço consultado para ${s.product.description} é ${fmt(s.price)} por unidade.`
-            : "O preço depende do acordo comercial e da forma de pagamento da revenda. Ainda não tenho um valor oficial confirmado.",
-        );
-      return showPrice(s, s.product, true);
+  async function priceQuestion(s, t, n) {
+    const establishment = await browsingEstablishment(s);
+    if (!establishment)
+      return reply(s, "Escolha uma revenda em Consultar preços para consultar os valores dela.");
+    const products = await availableProducts(establishment);
+    let selected = mentionedProducts(products, n);
+    if (!selected.length) {
+      if (gasFilter(n)) {
+        selected = products.filter((p) => gasProduct(productText(p.description)));
+      } else if (priceTableRequest(n)) {
+        selected = products;
+      } else if (currentPriceRequest(n) || !priceRequest(n)) {
+        if (s.product && cfg.dealScope !== "generic")
+          return reply(
+            s,
+            s.price
+              ? `O preço consultado para ${s.product.description} é ${fmt(s.price)} por unidade.`
+              : "O preço depende do acordo comercial e da forma de pagamento da revenda. Ainda não tenho um valor oficial confirmado.",
+          );
+        const ids = currentPriceRequest(n) && s.product
+          ? [s.product.id]
+          : s.lastPriceProductIds ?? [];
+        selected = products.filter((p) => ids.includes(p.id));
+      }
     }
-    const r = await catalog(s, "price");
-    if (s.stage !== "product") return r;
-    const n = norm(t),
-      candidates = s.catalog
-        .filter((p) => n.includes(norm(p.description)))
-        .sort((a, b) => b.description.length - a.description.length);
-    const best = candidates[0];
-    if (
-      best &&
-      candidates.filter((p) => norm(p.description) === norm(best.description))
-        .length === 1
-    )
-      return showPrice(s, best);
-    return r;
+    if (!selected.length)
+      return reply(s, "De qual produto você quer saber o preço? Informe o nome ou use Consultar preços.");
+
+    const table = await genericPriceTable(client, establishment, selected, cfg);
+    s.lastPriceProductIds = selected.map((p) => p.id);
+    let payment = null;
+    if (cfg.ai && safeQuestion(t, s)) {
+      try {
+        payment = await pricePayment(t, table);
+      } catch {
+        // A tabela da API continua disponível quando o Gemini falha.
+      }
+    }
+    const sections = table.map(({ product, prices }) => {
+      const visible = payment ? prices.filter((p) => p.payment_type === payment) : prices;
+      return `${product}\n${visible.length ? priceText(visible) : "Sem preço sugerido confirmado para esta consulta."}`;
+    });
+    const text = `Preços sugeridos por unidade na RevGás:\n\n${sections.join("\n\n")}\n\nAs formas de pagamento precisam ser confirmadas.`;
+    if (s.stage === "menu" && selected.length === 1 && !s.product) {
+      s.quotedProduct = selected[0];
+      // Uma consulta fora do catálogo também pode identificar a única revenda disponível.
+      s.establishmentId = establishment;
+      return step(s, "menu", text, [choice("Comprar este produto"), ...menuChoices]);
+    }
+    return reply(s, text);
   }
   async function advance(s) {
     if (!s.product) return catalog(s);
@@ -413,6 +523,8 @@ export function createChat({
               " Podemos preparar os dados, mas não registrar a venda.\n"
             : "") + prompts[f][0],
         );
+    if (s.complement === undefined)
+      return step(s, "complement", null, [choice("Pular complemento")]);
     if (!s.payment) {
       try {
         s.payments = (await client.payments(s.establishmentId)).filter(
@@ -480,22 +592,28 @@ export function createChat({
       );
     }
     const total = (Math.round(s.price * 100) * s.quantity) / 100;
+    const address = `${s.location}, ${s.number}, ${s.neighborhood}, ${s.city} – ${s.state_federation}`;
+    const deliveryAddress = s.complement
+      ? `${address}\nComplemento: ${s.complement}`
+      : address;
+    const delivery = `${deliveryAddress}\nCliente: ${s.name}\nTelefone: ${s.phone}`;
     if (s.preview)
       return step(
         s,
         "confirm",
-        `Confira sua cotação provisória:\n${s.quantity} × ${s.product.description}\nPreço sugerido unitário: ${fmt(s.price)}\nTotal estimado: ${fmt(total)}\nEntrega: ${s.location}, ${s.number}, ${s.neighborhood}, ${s.city} – ${s.state_federation}\nPagamento pretendido: ${payments[s.payment]}\n${s.customerBlocked ? s.customerBlocked + " " : ""}${s.paymentUnverified ? "A forma de pagamento ainda precisa ser validada. " : ""}Nenhuma venda será registrada.`,
-        [choice("Confirmar cotação", "CONFIRMAR COTAÇÃO"), choice("Cancelar")],
+        `Confira sua cotação provisória:\n${s.quantity} × ${s.product.description}\nPreço sugerido unitário: ${fmt(s.price)}\nTotal estimado: ${fmt(total)}\nEntrega: ${delivery}\nPagamento pretendido: ${payments[s.payment]}\n${s.customerBlocked ? s.customerBlocked + " " : ""}${s.paymentUnverified ? "A forma de pagamento ainda precisa ser validada. " : ""}Nenhuma venda será registrada.`,
+        [choice("Confirmar cotação", "CONFIRMAR COTAÇÃO"), choice("Editar pedido"), choice("Cancelar")],
       );
     return step(
       s,
       "confirm",
-      `Confira seu pedido:\n${s.quantity} × ${s.product.description}\nPreço unitário: ${fmt(s.price)}\nTotal: ${fmt(s.payload.payments[0].value)}\nEntrega: ${s.location}, ${s.number}, ${s.neighborhood}, ${s.city} – ${s.state_federation}\nPagamento: ${payments[s.payment]}\n${cfg.write ? "Confirme para registrar a venda." : "Modo consulta: confirmar apenas valida o pedido."}`,
+      `Confira seu pedido:\n${s.quantity} × ${s.product.description}\nPreço unitário: ${fmt(s.price)}\nTotal: ${fmt(s.payload.payments[0].value)}\nEntrega: ${delivery}\nPagamento: ${payments[s.payment]}\n${cfg.write ? "Confirme para registrar a venda." : "Modo consulta: confirmar apenas valida o pedido."}`,
       [
         choice(
           cfg.write ? "Confirmar venda" : "Confirmar pedido",
           cfg.write ? "CONFIRMAR VENDA" : "CONFIRMAR PEDIDO",
         ),
+        choice("Editar pedido"),
         choice("Cancelar"),
       ],
     );
@@ -682,7 +800,7 @@ export function createChat({
       );
     }
   }
-  async function message(id, text) {
+  async function message(id, text, source = "text") {
     const s = sessions.get(id);
     if (!s || Date.now() - s.updated > 3600000)
       throw Error("Conversa expirada; inicie outra.");
@@ -706,6 +824,25 @@ export function createChat({
       )
         return handoff(s, "Pedido de atendimento humano");
       if (greeting(t)) return reply(s, "Olá! " + prompts[stage][0]);
+      if (stage === "confirm" && n === "editar pedido")
+        return step(s, "edit", null, [
+          ...Object.values(editableFields).map((label) => choice(label)),
+          choice("Voltar ao resumo"),
+        ]);
+      if (stage === "edit") {
+        if (n === "voltar ao resumo") return await advance(s);
+        const field = Object.keys(editableFields).find((key) => norm(editableFields[key]) === n);
+        if (!field) return reply(s, prompts.edit[0]);
+        const draft = { ...s, [field]: undefined, price: undefined, payload: null };
+        if (field === "name" || field === "phone") {
+          draft.customerId = null;
+          draft.customerBlocked = null;
+        }
+        if (field === "product") draft.catalog = null;
+        const response = await advance(draft);
+        Object.assign(s, draft);
+        return response;
+      }
       if (n === "tirar uma duvida")
         return reply(s, "Claro! Qual é sua dúvida?");
       if (
@@ -726,21 +863,31 @@ export function createChat({
         s.catalogMode = "buy";
         return await selectProduct(s, s.quotedProduct);
       }
-      if (
-        n === "consultar precos" ||
-        (/\b(preco|precos|quanto custa|quanto custam|quanto e|quanto ta|valor do|valor da)\b/.test(
-          n,
-        ) &&
-          questionLike(t))
-      )
-        return await priceQuestion(s, t);
+      if (n === "consultar precos")
+        return s.product
+          ? await priceQuestion(s, t, "quanto custa")
+          : await catalog(s, "price");
+      if (source !== "option" && !isTechnicalQuestion(t)) {
+        const priceFollowup =
+          s.lastPriceProductIds &&
+          /^(?:e )?(?:no|na|em|com) (?:pix|dinheiro|cartao|credito|debito)\b/.test(n);
+        if (
+          priceFollowup ||
+          (priceRequest(n) && (!personal.has(stage) || questionLike(t) || browsingRequest(n)))
+        )
+          return await priceQuestion(s, t, n);
+        if (browsingRequest(n) && gasFilter(n)) return await filteredCatalog(s);
+      }
       if (
         [
           "comprar gas",
           "ver produtos",
           "catalogo",
           "mostrar produtos",
-        ].includes(n)
+        ].includes(n) ||
+        (source !== "option" &&
+          ["menu", "product", "establishment"].includes(stage) &&
+          fullCatalogRequest(n))
       ) {
         if (s.product)
           return reply(
@@ -794,13 +941,6 @@ export function createChat({
               ? "Sem problema! O telefone com DDD ajuda a localizar seu cadastro. Confira o número no celular. Ex.: (11) 99999-0000."
               : `Sem problema! ${prompts[stage][0]}`,
           );
-        if (/\b(preco|quanto custa|valor|quanto e|quanto ta)\b/.test(norm(t)))
-          return reply(
-            s,
-            s.price
-              ? `O preço consultado para ${s.product.description} é ${fmt(s.price)} por unidade.`
-              : "O preço depende do acordo comercial e da forma de pagamento da revenda. Ainda não tenho um valor oficial confirmado.",
-          );
         return await ask(s, t);
       }
       if (stage === "name") {
@@ -821,6 +961,14 @@ export function createChat({
           s,
           "Preciso de 10 ou 11 dígitos com DDD. Ex.: (11) 99999-0000.",
         );
+      }
+      if (stage === "complement") {
+        if (["pular complemento", "pular", "sem complemento"].includes(n))
+          s.complement = "";
+        else if (t.length <= 120 && /[\p{L}\d]/u.test(t) && !/[\r\n]/.test(t))
+          s.complement = t;
+        else return reply(s, prompts.complement[0]);
+        return await advance(s);
       }
       if (addressFields.includes(stage)) {
         let val = t;
